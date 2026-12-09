@@ -137,6 +137,9 @@ function tryAutoImportJson() {
         } else if (dossier === "qos" && typeof window.importJSON === "function") {
             // qos : même signature que cablage
             window.importJSON({ target: { files: [file] } });
+        } else if (dossier === "pose-baie" && typeof window.importJSON === "function") {
+            // pose-baie : même signature que qos
+            window.importJSON({ target: { files: [file] } });
         } else {
             console.warn("Fonction d'import non trouvée pour le dossier :", dossier);
             return;
