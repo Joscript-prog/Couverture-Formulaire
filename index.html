@@ -15,7 +15,7 @@
         body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 
         .portal-head { background: linear-gradient(135deg, var(--ipk) 0%, var(--ipk-deep) 100%); color: #fff; position: relative; }
-        .portal-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, #0091D5, #E86F00, #4E9F00, #8B3DFF, #009E7E, #E5282F, #C2185B); }
+        .portal-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, #0091D5, #E86F00, #4E9F00, #8B3DFF, #009E7E, #E5282F, #C2185B, #A0601E); }
         .portal-head-in,
         main,
         footer {
@@ -54,6 +54,7 @@
         .tool[data-tool="wifi"]     { --tile: #009E7E; --tile-ink: #007A62; --tile-tint: #E5F5F1; }
         .tool[data-tool="camera"]   { --tile: #E5282F; --tile-ink: #C81E25; --tile-tint: #FDECEC; }
         .tool[data-tool="qos"]      { --tile: #C2185B; --tile-ink: #9C1049; --tile-tint: #FCE8F0; }
+        .tool[data-tool="baie"]     { --tile: #A0601E; --tile-ink: #7A4512; --tile-tint: #F8EFE5; }
         .tool-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
         .tool-name { font: 600 1.4rem/1.15 var(--font-title); }
         .tool-desc { color: var(--muted); font-size: 0.98rem; line-height: 1.4; }
@@ -164,6 +165,15 @@
                         <span class="tool-text">
                             <span class="tool-name">Audit QOS</span>
                             <span class="tool-desc">Locaux techniques, baies, switchs et onduleurs, locaux secondaires, coffrets et rocades.</span>
+                        </span>
+                        <svg class="tool-go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg>
+                    </a>
+                </li>
+                <li>
+                    <a class="tool" href="pose-baie/" data-tool="baie">
+                        <span class="tool-text">
+                            <span class="tool-name">Audit pose de baie</span>
+                            <span class="tool-desc">Emplacement, équipements présents, câblage, électricité et matériel à prévoir pour le devis.</span>
                         </span>
                         <svg class="tool-go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg>
                     </a>

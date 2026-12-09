@@ -2,7 +2,7 @@
    THÈME COMMUN — Outils terrain IPKONEKT
    Chargé APRÈS les styles propres à chaque page.
    • Bleu IPKONEKT en aplat (#0A25EB, couleur du logo).
-   • Une couleur vive par outil : <html data-tool="4g|starlink|pico|cablage|wifi|camera|qos">.
+   • Une couleur vive par outil : <html data-tool="4g|starlink|pico|cablage|wifi|camera|qos|baie">.
    • Pas de dégradés, des bordures plutôt que des ombres.
    • Police Barlow (auto-hébergée dans /fonts, licence OFL).
    ============================================================= */
@@ -38,6 +38,7 @@ html[data-tool="cablage"]  { --accent: #8B3DFF; --accent-ink: #6B21E0; --accent-
 html[data-tool="wifi"]     { --accent: #009E7E; --accent-ink: #007A62; --accent-tint: #E5F5F1; }
 html[data-tool="camera"]   { --accent: #E5282F; --accent-ink: #C81E25; --accent-tint: #FDECEC; }
 html[data-tool="qos"]      { --accent: #C2185B; --accent-ink: #9C1049; --accent-tint: #FCE8F0; }
+html[data-tool="baie"]     { --accent: #A0601E; --accent-ink: #7A4512; --accent-tint: #F8EFE5; }
 
 /* ---------- Base ---------- */
 html body {
