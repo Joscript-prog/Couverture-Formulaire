@@ -140,6 +140,9 @@ function tryAutoImportJson() {
         } else if (dossier === "pose-baie" && typeof window.importJSON === "function") {
             // pose-baie : même signature que qos
             window.importJSON({ target: { files: [file] } });
+        } else if (dossier === "dect" && typeof window.importJSON === "function") {
+            // dect : même signature que qos
+            window.importJSON({ target: { files: [file] } });
         } else {
             console.warn("Fonction d'import non trouvée pour le dossier :", dossier);
             return;
@@ -263,7 +266,9 @@ function buildServerFilename() {
     const cmd     = getNumeroCommande();
     const raison  = val("raison_sociale") || "SITE";
     const ville   = val("ville") || "VILLE";
-    const pvMode  = (getMode() === "travaux") ? "PV TRAVAUX" : "PV AUDIT";
+    // Audit DECT : nom distinct, pour ne pas écraser un autre audit envoyé avec le même ticket
+    const pvMode  = window.__DOSSIER === "dect" ? "PV AUDIT DECT"
+                  : (getMode() === "travaux") ? "PV TRAVAUX" : "PV AUDIT";
 
     // Supabase Storage REFUSE les clés contenant des caractères non-ASCII
     // (accents : é, è, à...) ou certains caractères spéciaux → erreur
