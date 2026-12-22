@@ -456,7 +456,8 @@
 
             const safeName = (val("raison_sociale") || "Site").replace(/[^a-zA-Z0-9_-]/g, "_");
             const prefix = (val("modeIntervention") === "travaux") ? "Travaux" : "Audit";
-            const filename = `${prefix}_4G5G_${safeName}_${val("date_audit") || ""}.pdf`;
+            const filename = window.reportFileName ? `${window.reportFileName()}.pdf`
+                : `${prefix}_4G5G_${safeName}_${val("date_audit") || ""}.pdf`;
 
             const opt = {
                 margin:       [10, 10, 14, 10], // top, left, bottom, right (mm)

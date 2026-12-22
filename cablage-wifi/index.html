@@ -2172,6 +2172,63 @@
 </head>
 <body>
 
+    <!-- ============================================================
+         ÉCRAN DE LOGIN TECHNICIEN (overlay plein écran)
+         ============================================================ -->
+    <style>
+        body.locked { overflow: hidden; }
+        body.locked > *:not(#loginOverlay) { filter: blur(3px); pointer-events: none; user-select: none; }
+        #loginOverlay {
+            position: fixed; inset: 0; z-index: 9999;
+            background: linear-gradient(135deg, var(--ink) 0%, var(--accent-ink) 100%);
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+        }
+        #loginOverlay .login-card {
+            background: #fff; border-radius: 14px; padding: 36px 32px;
+            width: 100%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        #loginOverlay h2 { margin: 0 0 8px 0; color: var(--ink); font-size: 1.4rem; }
+        #loginOverlay .subtitle { margin: 0 0 24px 0; color: #666; font-size: 0.9rem; }
+        #loginOverlay label { display:block; margin: 14px 0 6px 0; font-weight: 600; color: #333; font-size: 0.88rem; }
+        #loginOverlay select, #loginOverlay input {
+            width: 100%; padding: 11px 14px; border: 1px solid #ccc;
+            border-radius: 6px; font-size: 1rem; font-family: inherit;
+        }
+        #loginOverlay select:focus, #loginOverlay input:focus {
+            outline: none; border-color: var(--accent-ink); box-shadow: 0 0 0 3px rgba(46,117,182,0.15);
+        }
+        #loginOverlay #loginBtn {
+            width: 100%; margin-top: 22px; padding: 13px;
+            background: var(--accent-ink); color: #fff; border: none;
+            border-radius: 6px; font-size: 1rem; font-weight: 600;
+            cursor: pointer; transition: background 0.15s;
+        }
+        #loginOverlay #loginBtn:hover { background: var(--ink); }
+        #loginOverlay #loginError {
+            display: none; margin-top: 14px; padding: 10px 12px;
+            background: #fde8e8; color: #c0392b; border-radius: 6px;
+            font-size: 0.88rem; border: 1px solid #f5c6c6;
+        }
+        #loginOverlay .login-footer { margin-top: 20px; text-align: center; font-size: 0.78rem; color: #999; }
+    </style>
+    <div id="loginOverlay" style="display:none;">
+        <div class="login-card">
+            <h2>Connexion technicien</h2>
+            <p class="subtitle">Espace IPKONEKT</p>
+            <label for="loginTechSelect">Identifiant technicien</label>
+            <select id="loginTechSelect">
+                <option value="">-- Sélectionner --</option>
+            </select>
+            <label for="loginPassword">Mot de passe</label>
+            <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+            <div id="loginError"></div>
+            <button id="loginBtn" type="button">Se connecter</button>
+            <div class="login-footer">Formulaire Câblage Wi-Fi</div>
+        </div>
+    </div>
+
+
     <style>
         /* ===== Styles additionnels — Formulaire CÂBLAGE WI-FI ===== */
         .gallery-grid {
@@ -2362,6 +2419,8 @@
                 <p>Cheminement des câbles pour la pose de bornes Wi-Fi. Le rapport se génère en bas de page.</p>
             </div>
             <div class="app-tools">
+                <span id="loggedUserBadge" style="display:none;"></span>
+                <button id="logoutBtn" type="button" onclick="logout()" style="display:none;">Déconnexion</button>
                 <a class="app-back" href="../">Tous les outils</a>
             </div>
         </div>
@@ -2617,6 +2676,7 @@
         <button type="button" class="btn-secondary" onclick="document.getElementById('importJSONInput').click()">Import JSON</button>
         <input type="file" id="importJSONInput" accept=".json,application/json" style="display:none" onchange="importJSON(event)">
         <button type="button" class="btn-primary" id="btnGenerateWord" onclick="generateDocument()">Générer le rapport Word</button>
+        <button type="button" id="sendToServerBtn" class="btn-success" onclick="sendToServer()">Envoyer au serveur</button>
     </div>
 
     <!-- ===== ÉDITEUR D'ANNOTATION ===== -->
@@ -2793,5 +2853,26 @@
     <script src="../annotation-trace.js"></script>
     <script src="editor.js"></script>
     <script src="app.js"></script>
+
+    <!-- Envoi au serveur : le script partagé auth-upload.js récupère le Word et le JSON ici -->
+    <script>
+        window.__DOSSIER = "cablage-wifi";
+        window.__GET_DOCX_BLOB = () => captureSaveAs(async () => {
+            await wifiRerenderMarkerPhotos();
+            await buildAndSaveDocx();
+        });
+        window.__GET_JSON_BLOB = () => captureSaveAs(() => window.exportJSON());
+
+        // Exécute fn(), qui appelle saveAs(blob, nom), et renvoie le fichier sans le télécharger
+        async function captureSaveAs(fn) {
+            const original = window.saveAs;
+            let captured = null;
+            window.saveAs = (blob) => { captured = blob; };
+            try { await fn(); } finally { window.saveAs = original; }
+            if (!captured) throw new Error("Aucun fichier généré.");
+            return captured;
+        }
+    </script>
+    <script type="module" src="../auth-upload.js"></script>
 </body>
 </html>
