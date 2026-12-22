@@ -1,11 +1,11 @@
 // =================================================================
-//  AUTH-UPLOAD.JS  —  Script PARTAGÉ par les 3 formulaires
+//  AUTH-UPLOAD.JS  —  Script PARTAGÉ par tous les formulaires
 //  Version SUPABASE
 //
 //  Définit :
 //    • window.login()          → authentification technicien
 //    • window.logout()         → déconnexion
-//    • window.sendToServer()   → envoi Word + JSON vers Supabase
+//    • window.sendToServer()   → envoi PDF + Word + JSON vers Supabase
 //
 //  Chaque index.html définit AVANT ce script :
 //    window.__DOSSIER        ("pico-quatra" | "4g-5g" | "starlink")
@@ -143,6 +143,8 @@ function tryAutoImportJson() {
         } else if (dossier === "dect" && typeof window.importJSON === "function") {
             // dect : même signature que qos
             window.importJSON({ target: { files: [file] } });
+        } else if (["cablage-wifi", "camera-alarme"].includes(dossier) && typeof window.importJSON === "function") {
+            window.importJSON({ target: { files: [file] } });
         } else {
             console.warn("Fonction d'import non trouvée pour le dossier :", dossier);
             return;
@@ -259,29 +261,48 @@ function getNumeroCommande() {
     return val("numero_ot") || val("ref_commande") || "";
 }
 
-// Génère le nom de fichier au format demandé :
-// "NUMERO_TICKET - NUMERO_COMMANDE - RAISON_SOCIALE - VILLE - PV_MODE"
-function buildServerFilename() {
-    const ticket  = val("numero_ticket");
-    const cmd     = getNumeroCommande();
-    const raison  = val("raison_sociale") || "SITE";
-    const ville   = val("ville") || "VILLE";
-    // Audit DECT : nom distinct, pour ne pas écraser un autre audit envoyé avec le même ticket
-    const pvMode  = window.__DOSSIER === "dect" ? "PV AUDIT DECT"
-                  : (getMode() === "travaux") ? "PV TRAVAUX" : "PV AUDIT";
+// =================================================================
+//  NOM DES FICHIERS (identique pour tous les formulaires)
+//  « Numéro ticket - Nom du client - Ville du site - PV AUDIT »
+//  ou « … - PV TRAVAUX »
+// =================================================================
+export function reportFileName() {
+    const pv = (getMode() === "travaux") ? "PV TRAVAUX" : "PV AUDIT";
+    return [val("numero_ticket"), val("raison_sociale"), val("ville"), pv]
+        .map(s => s.replace(/[\/\\:*?"<>|\x00-\x1F]+/g, " ").replace(/\s+/g, " ").trim())
+        .filter(Boolean)
+        .join(" - ");
+}
+window.reportFileName = reportFileName;
 
-    // Supabase Storage REFUSE les clés contenant des caractères non-ASCII
-    // (accents : é, è, à...) ou certains caractères spéciaux → erreur
-    // « Invalid key » et l'envoi échouait pour les villes/raisons sociales
-    // accentuées (ex : "Saint-Étienne", "Société Générale").
-    const clean = (s) => String(s)
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")  // é→e, à→a, ç→c...
-        .replace(/[\/\\:*?"<>|#%&{}$!'@+`=~^\[\]]/g, "")   // caractères interdits/risqués
-        .replace(/[^\x20-\x7E]/g, "")                      // tout non-ASCII restant
+// Les Word et JSON téléchargés depuis les formulaires prennent aussi ce nom
+function installFileNames() {
+    const original = window.saveAs;
+    if (typeof original !== "function" || original.__ipk) return;
+    const renamed = function (blob, name, ...rest) {
+        const ext = (/\.(docx|json)$/i.exec(name || "") || [])[0];
+        return original(blob, ext ? reportFileName() + ext.toLowerCase() : name, ...rest);
+    };
+    renamed.__ipk = true;
+    window.saveAs = renamed;
+}
+Promise.resolve(window.__libsLoaded).then(installFileNames);
+
+// Emplacement dans Supabase Storage : « formulaire/date-heure/nom ».
+// Chaque envoi a son propre dossier : renvoyer un rapport, ou envoyer deux
+// formulaires pour le même ticket, n'écrase jamais un fichier déjà reçu.
+// Supabase refuse les accents dans les chemins (« Invalid key ») : le nom
+// avec accents est gardé dans la table et sert au téléchargement.
+function buildStoragePath(fileName) {
+    const clean = fileName
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/œ/g, "oe").replace(/Œ/g, "OE").replace(/æ/g, "ae").replace(/Æ/g, "AE")
+        .replace(/[^A-Za-z0-9 ._()-]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
-
-    return `${clean(ticket)} - ${clean(cmd)} - ${clean(raison)} - ${clean(ville)} - ${pvMode}`;
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    return `${window.__DOSSIER || "inconnu"}/${stamp}/${clean}`;
 }
 
 // Affichage d'un message à l'utilisateur (réutilise #status si présent)
@@ -298,7 +319,7 @@ function showMessage(msg, kind) {
 
 // =================================================================
 //  ENVOI VERS LE SERVEUR SUPABASE
-//  - Word + JSON envoyés dans Supabase Storage (bucket "rapports")
+//  - PDF + Word + JSON envoyés dans Supabase Storage (bucket "rapports")
 //  - Métadonnées enregistrées dans la table SQL "rapports"
 // =================================================================
 export async function sendToServer() {
@@ -310,11 +331,13 @@ export async function sendToServer() {
         return;
     }
 
-    // 2) vérifier numéro de ticket
+    // 2) vérifier les champs qui composent le nom des fichiers
     const ticket = val("numero_ticket");
-    if (!ticket) {
-        showMessage("Le champ « Numéro de ticket » est obligatoire avant l'envoi.", "error");
-        const f = document.getElementById("numero_ticket");
+    const requis = [["numero_ticket", "Numéro de ticket"], ["raison_sociale", "Raison sociale"], ["ville", "Ville"]];
+    const manque = requis.filter(([id]) => !val(id));
+    if (manque.length) {
+        showMessage(`À remplir avant l'envoi : ${manque.map(m => m[1]).join(", ")}.`, "error");
+        const f = document.getElementById(manque[0][0]);
         if (f) { f.focus(); f.scrollIntoView({behavior:"smooth", block:"center"}); }
         return;
     }
@@ -338,32 +361,35 @@ export async function sendToServer() {
         const jsonBlob = await window.__GET_JSON_BLOB();
         if (!docxBlob || !jsonBlob) throw new Error("Génération Word ou JSON impossible.");
 
-        showMessage("Envoi vers Supabase...", "info");
+        // 6) PDF à partir du Word. En cas d'échec, le rapport part quand même :
+        //    l'admin recrée alors le PDF depuis le Word au téléchargement.
+        const baseName = reportFileName();
+        let pdfBlob = null;
+        try {
+            showMessage("Création du PDF...", "info");
+            const { docxToPdf } = await import("./docx-pdf.js");
+            pdfBlob = await docxToPdf(docxBlob, baseName);
+        } catch (err) {
+            console.error("PDF non créé :", err);
+        }
 
-        // 6) construire le nom de fichier
-        const baseName = buildServerFilename();
-        const docxPath = `${baseName}.docx`;
-        const jsonPath = `${baseName}.json`;
-
-        // 7) uploader les 2 fichiers dans Supabase Storage
-        //    upsert: true → écrase si déjà existant
-        const { error: errDocx } = await supabase.storage
-            .from(BUCKET_NAME)
-            .upload(docxPath, docxBlob, {
-                contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                upsert: true
-            });
-        if (errDocx) throw new Error("Upload Word : " + errDocx.message);
-
-        const { error: errJson } = await supabase.storage
-            .from(BUCKET_NAME)
-            .upload(jsonPath, jsonBlob, {
-                contentType: "application/json",
-                upsert: true
-            });
-        if (errJson) throw new Error("Upload JSON : " + errJson.message);
+        // 7) déposer les fichiers dans Supabase Storage
+        const basePath = buildStoragePath(baseName);
+        const docxPath = `${basePath}.docx`;
+        const jsonPath = `${basePath}.json`;
+        const files = [
+            ["Word", docxPath, docxBlob, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+            ["JSON", jsonPath, jsonBlob, "application/json"]
+        ];
+        if (pdfBlob) files.push(["PDF", `${basePath}.pdf`, pdfBlob, "application/pdf"]);
+        for (const [label, path, blob, contentType] of files) {
+            showMessage(`Envoi du ${label}...`, "info");
+            const { error } = await supabase.storage.from(BUCKET_NAME).upload(path, blob, { contentType });
+            if (error) throw new Error(`Envoi du ${label} : ${error.message}`);
+        }
 
         // 8) enregistrer les métadonnées dans la table "rapports"
+        //    (words_size = Word + PDF, pour que le total de stockage de l'admin soit juste)
         const { error: errInsert } = await supabase
             .from(TABLE_NAME)
             .insert({
@@ -375,7 +401,7 @@ export async function sendToServer() {
                 numero_commande: getNumeroCommande(),
                 raison_sociale:  val("raison_sociale"),
                 ville:           val("ville"),
-                words_size:      docxBlob.size,
+                words_size:      docxBlob.size + (pdfBlob ? pdfBlob.size : 0),
                 json_size:       jsonBlob.size,
                 docx_path:       docxPath,
                 json_path:       jsonPath
@@ -383,10 +409,7 @@ export async function sendToServer() {
         if (errInsert) throw new Error("Insertion métadonnées : " + errInsert.message);
 
         // 9) succès — ne PAS réinitialiser le formulaire
-        showMessage(
-            `Rapport envoyé avec succès !\nFichiers : ${baseName}.docx et ${baseName}.json`,
-            "success"
-        );
+        showMessage(`Rapport envoyé (${pdfBlob ? "PDF, Word et JSON" : "Word et JSON"}) : ${baseName}`, "success");
 
     } catch (err) {
         console.error("Erreur d'envoi :", err);

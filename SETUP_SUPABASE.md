@@ -72,3 +72,15 @@ supabaseConfig.js
 Et garde un fichier d'exemple `supabaseConfig.example.js` (avec les placeholders) versionné à la place.
 
 ⚠️ La clé `sb_secret_...` ne doit **JAMAIS** apparaître dans le code frontend, ni sur GitHub.
+
+
+---
+
+## Envoi des rapports (tous les formulaires)
+
+- Les 9 formulaires envoient trois fichiers : **PDF**, **Word** et **JSON** (`auth-upload.js`).
+- Nom : `Numéro ticket - Nom du client - Ville du site - PV AUDIT` (ou `PV TRAVAUX`). Ces champs sont obligatoires pour l'envoi.
+- Emplacement dans le bucket `rapports` : `formulaire/date-heure/nom.pdf`. Un nouvel envoi n'écrase jamais un ancien.
+- Le PDF est créé dans le navigateur à partir du Word (`docx-pdf.js` et dossier `vendor/`).
+- Aucune nouvelle colonne n'est nécessaire dans la table `rapports`.
+- Sur le forfait gratuit, Supabase met le projet en pause s'il est peu utilisé pendant 7 jours : les envois échouent jusqu'à sa réactivation.

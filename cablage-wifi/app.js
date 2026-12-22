@@ -12,7 +12,7 @@
 //   • Chaque borne a un nom (proposé automatiquement) et une
 //     couleur unique, utilisée automatiquement sur les plans.
 //   • Synthèse par borne générée automatiquement dans le compte rendu.
-//   • Pas d'envoi serveur : uniquement la génération du Word.
+//   • Envoi au serveur par ../auth-upload.js (PDF, Word et JSON).
 // ============================================================
 
 const photoStore = {};
@@ -1255,7 +1255,7 @@ function collectFormData() {
     // Champs fixes (les champs des niveaux / bornes n'ont pas d'id : ils sont dans « wifi »)
     document.querySelectorAll("input[id], textarea[id], select[id]").forEach(el => {
         if (el.type === "file" || el.type === "radio" || el.type === "password") return;
-        if (el.closest("#editorOverlay")) return;
+        if (el.closest("#editorOverlay, #loginOverlay")) return;
         if (el.type === "checkbox") {
             data.checkboxes[el.id] = el.checked;
             return;

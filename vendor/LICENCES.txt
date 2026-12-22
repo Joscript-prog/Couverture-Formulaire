@@ -1,0 +1,10 @@
+Bibliothèques et polices utilisées pour générer les PDF (docx-pdf.js)
+
+pdfmake.min.js  pdfmake 0.3.16, licence MIT, https://github.com/bpampuch/pdfmake
+jszip.min.js    JSZip 3.10.1, licence MIT ou GPLv3, https://github.com/Stuk/jszip
+pdf-fonts.js    « IPK Rapport » : sous-ensemble renommé de Carlito
+                Copyright (c) 2010-2013 tyPoland Lukasz Dziedzic, Reserved Font Name "Carlito"
+                Licence SIL Open Font License 1.1 (même texte que fonts/OFL-Barlow.txt)
+                « IPK Symboles » : sous-ensemble renommé de DejaVu Sans
+                Copyright (c) 2003 Bitstream, Inc. ; modifications DejaVu dans le domaine public
+                https://dejavu-fonts.github.io/License.html

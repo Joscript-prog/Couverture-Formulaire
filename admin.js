@@ -288,8 +288,9 @@ function renderTable() {
             <td class="actions">
                 <button class="action-btn" data-act="edit"  title="Ouvrir dans le formulaire pour modifier"></button>
                 <button class="action-btn" data-act="view"  title="Voir détails JSON"></button>
-                <button class="action-btn" data-act="docx"  title="Télécharger Word"></button>
-                <button class="action-btn" data-act="json"  title="Télécharger JSON"></button>
+                <button class="action-btn dl" data-act="pdf"  title="Télécharger le PDF">PDF</button>
+                <button class="action-btn dl" data-act="docx" title="Télécharger le Word">Word</button>
+                <button class="action-btn dl" data-act="json" title="Télécharger le JSON">JSON</button>
                 <button class="action-btn delete" data-act="del" title="Supprimer"></button>
             </td>
         </tr>
@@ -333,6 +334,8 @@ async function onActionClick(e) {
         await openInForm(rap);
     } else if (act === "view") {
         await openDetailsModal(rap);
+    } else if (act === "pdf") {
+        await downloadPdf(rap, btn);
     } else if (act === "docx") {
         await downloadFile(rap.docxPath, rap.fileName + ".docx");
     } else if (act === "json") {
@@ -350,7 +353,7 @@ async function onActionClick(e) {
 //  - Le formulaire (via auth-upload.js) détecte le JSON et le charge
 // =================================================================
 async function openInForm(rap) {
-    if (!rap.dossier || !["pico-quatra", "4g-5g", "starlink", "cablage", "qos", "pose-baie", "dect"].includes(rap.dossier)) {
+    if (!rap.dossier || !["pico-quatra", "4g-5g", "starlink", "cablage", "qos", "pose-baie", "dect", "cablage-wifi", "camera-alarme"].includes(rap.dossier)) {
         showToast(`Dossier inconnu : "${rap.dossier}". Impossible d'ouvrir le formulaire.`, "error");
         return;
     }
@@ -420,23 +423,51 @@ function closeModal() {
     $("detailsModal").classList.remove("open");
 }
 
+function saveBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast("Téléchargement lancé : " + filename, "success");
+}
+
+// Le PDF est rangé à côté du Word, avec le même nom
+function pdfPathOf(rap) { return rap.docxPath.replace(/\.docx$/i, ".pdf"); }
+
+// PDF envoyé avec le rapport ; s'il n'existe pas (anciens rapports, ou PDF
+// non créé sur le téléphone), il est fabriqué ici à partir du Word.
+async function downloadPdf(rap, btn) {
+    btn.disabled = true;
+    try {
+        const bucket = supabase.storage.from(BUCKET_NAME);
+        let { data: pdf } = await bucket.download(pdfPathOf(rap));
+        if (!pdf) {
+            showToast("Création du PDF à partir du Word...", "info");
+            const { data: docx, error } = await bucket.download(rap.docxPath);
+            if (error) throw error;
+            const { docxToPdf } = await import("./docx-pdf.js");
+            pdf = await docxToPdf(docx, rap.fileName);
+        }
+        saveBlob(pdf, rap.fileName + ".pdf");
+    } catch (err) {
+        console.error(err);
+        showToast("Erreur PDF : " + (err.message || err), "error");
+    } finally {
+        btn.disabled = false;
+    }
+}
+
 async function downloadFile(path, filename) {
     try {
         const { data, error } = await supabase.storage
             .from(BUCKET_NAME)
             .download(path);
         if (error) throw error;
-
-        const url = URL.createObjectURL(data);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-
-        showToast("Téléchargement lancé : " + filename, "success");
+        saveBlob(data, filename);
     } catch (err) {
         console.error(err);
         showToast("Erreur de téléchargement : " + (err.message || err), "error");
@@ -447,14 +478,14 @@ async function downloadFile(path, filename) {
 //  SUPPRESSION SIMPLE
 // =================================================================
 async function deleteReport(rap) {
-    if (!confirm(`Supprimer définitivement le rapport ?\n\n${rap.fileName}\n\nLes fichiers Word et JSON seront aussi supprimés.`)) {
+    if (!confirm(`Supprimer définitivement le rapport ?\n\n${rap.fileName}\n\nLes fichiers PDF, Word et JSON seront aussi supprimés.`)) {
         return;
     }
     try {
-        // 1) Storage : supprimer .docx et .json
+        // 1) Storage : supprimer .docx, .json et .pdf
         const { error: errStorage } = await supabase.storage
             .from(BUCKET_NAME)
-            .remove([rap.docxPath, rap.jsonPath]);
+            .remove([rap.docxPath, rap.jsonPath, pdfPathOf(rap)]);
         if (errStorage) console.warn("Suppression Storage partielle :", errStorage);
 
         // 2) Table : supprimer la ligne
@@ -499,7 +530,7 @@ async function onBulkDeleteClick() {
     const allPaths = [];
     const allIds   = [];
     toDelete.forEach(r => {
-        allPaths.push(r.docxPath, r.jsonPath);
+        allPaths.push(r.docxPath, r.jsonPath, pdfPathOf(r));
         allIds.push(r.id);
     });
 

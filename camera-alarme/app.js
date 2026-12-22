@@ -1615,7 +1615,7 @@ function collectFormData() {
     // Champs fixes (les champs des niveaux / équipements n'ont pas d'id : ils sont dans « site »)
     document.querySelectorAll("input[id], textarea[id], select[id]").forEach(el => {
         if (el.type === "file" || el.type === "radio" || el.type === "password") return;
-        if (el.closest("#editorOverlay")) return;
+        if (el.closest("#editorOverlay, #loginOverlay")) return;
         if (el.type === "checkbox") {
             data.checkboxes[el.id] = el.checked;
             return;
